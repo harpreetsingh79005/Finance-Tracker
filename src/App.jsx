@@ -8,6 +8,7 @@ import { IncomeView } from './views/IncomeView';
 import { ExpensesView } from './views/ExpensesView';
 import { AnalyticsView } from './views/AnalyticsView';
 import { MonthlyStatsView } from './views/MonthlyStatsView';
+import { AboutCreator } from './views/AboutCreator';
 import { WalletView } from './views/WalletView';
 import { LoginView } from './views/LoginView';
 import { SignupView } from './views/SignupView';
@@ -46,6 +47,7 @@ function App() {
               <Route path="expenses" element={<ExpensesView />} />
               <Route path="analytics" element={<AnalyticsView />} />
               <Route path="monthly-stats" element={<MonthlyStatsView />} />
+              <Route path="about" element={<AboutCreator />} />
             </Route>
           </Routes>
         </BrowserRouter>

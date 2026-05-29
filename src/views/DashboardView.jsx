@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import { DataTable } from '../components/DataTable';
+import { Button } from '../components/Button';
+import { Modal } from '../components/Modal';
 import { Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 import { MonthSelector } from '../components/MonthSelector';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -12,8 +14,27 @@ export function DashboardView() {
     monthlyTransactions, 
     totals, 
     walletTotal,
-    deleteTransaction
+    deleteTransaction,
+    monthlyBudget,
+    budgetUsage,
+    budgetRemaining,
+    budgetStatus,
+    setMonthlyBudget
   } = useFinance();
+
+  const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
+  const [budgetInput, setBudgetInput] = useState(monthlyBudget ? monthlyBudget.toString() : '');
+
+  const handleOpenBudgetModal = () => {
+    setBudgetInput(monthlyBudget ? monthlyBudget.toString() : '');
+    setIsBudgetModalOpen(true);
+  };
+
+  const handleSaveBudget = () => {
+    const value = parseFloat(budgetInput);
+    setMonthlyBudget(Number.isFinite(value) && value > 0 ? value : 0);
+    setIsBudgetModalOpen(false);
+  };
 
   // Prepare data for the quick chart
   const incomeTotal = totals.income;
@@ -33,7 +54,7 @@ export function DashboardView() {
         <MonthSelector />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Total Balance</CardTitle>
@@ -65,6 +86,43 @@ export function DashboardView() {
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tracking-tight text-destructive drop-shadow-[0_0_10px_rgba(244,63,94,0.3)]">-{formatCurrency(totals.expenses)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase tracking-wider">Monthly Budget</CardTitle>
+            <Button variant="outline" size="sm" onClick={handleOpenBudgetModal}>
+              {monthlyBudget > 0 ? 'Edit' : 'Set'}
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {monthlyBudget > 0 ? (
+              <>
+                <div className="text-3xl font-bold tracking-tight">{formatCurrency(monthlyBudget)}</div>
+                <div className="mt-4 text-sm text-muted-foreground">Spent {budgetUsage.toFixed(1)}%</div>
+                <div className="mt-2 h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${budgetUsage > 0 && budgetUsage < 1 ? 1 : budgetUsage}%`,
+                      backgroundColor: budgetStatus === 'overspent' ? 'var(--destructive)' : 'var(--success)',
+                      minWidth: budgetUsage > 0 ? '1%' : '0%',
+                      transition: 'width 0.5s ease'
+                    }}
+                  />
+                </div>
+                <div className={`mt-3 text-sm font-medium ${budgetStatus === 'overspent' ? 'text-destructive' : 'text-success'}`}>
+                  {budgetStatus === 'overspent'
+                    ? `Over budget by ${formatCurrency(Math.abs(budgetRemaining))}`
+                    : `Remaining ${formatCurrency(Math.max(budgetRemaining, 0))}`}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">No monthly budget set yet. Set a spending target for better tracking.</p>
+                <Button onClick={handleOpenBudgetModal}>Create budget</Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -112,6 +170,33 @@ export function DashboardView() {
           </CardContent>
         </Card>
       </div>
+
+      <Modal
+        isOpen={isBudgetModalOpen}
+        onClose={() => setIsBudgetModalOpen(false)}
+        title="Set Monthly Budget"
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-muted-foreground">Monthly spending goal</label>
+            <div className="relative">
+              <span className="absolute left-3 top-3 text-muted-foreground">₹</span>
+              <input
+                type="number"
+                min="0"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                className="w-full rounded-md border border-border bg-background px-10 py-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                placeholder="Enter amount"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 pt-2 border-t border-border/50">
+            <Button variant="outline" onClick={() => setIsBudgetModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveBudget}>Save Budget</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

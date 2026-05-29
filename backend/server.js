@@ -314,6 +314,90 @@ app.delete('/api/assets/:id', authenticateToken, async (req, res) => {
   }
 });
 
+// --- Goals ---
+
+// Get all goals for a user
+app.get('/api/goals', authenticateToken, async (req, res) => {
+  try {
+    const [goals] = await pool.query(
+      'SELECT * FROM goals WHERE user_id = ? ORDER BY created_at ASC',
+      [req.user.id]
+    );
+    res.status(200).json(goals);
+  } catch (error) {
+    console.error('Fetch goals error:', error);
+    res.status(500).json({ error: 'Server error fetching goals.' });
+  }
+});
+
+// Add a new goal
+app.post('/api/goals', authenticateToken, async (req, res) => {
+  try {
+    const { name, target_amount, current_amount, target_date } = req.body;
+    
+    if (!name || !target_amount) {
+      return res.status(400).json({ error: 'Name and target amount are required.' });
+    }
+
+    const goalId = crypto.randomUUID();
+
+    await pool.query(
+      'INSERT INTO goals (id, user_id, name, target_amount, current_amount, target_date) VALUES (?, ?, ?, ?, ?, ?)',
+      [goalId, req.user.id, name, target_amount, current_amount || 0, target_date || null]
+    );
+
+    const [newGoal] = await pool.query('SELECT * FROM goals WHERE id = ?', [goalId]);
+    res.status(201).json(newGoal[0]);
+  } catch (error) {
+    console.error('Add goal error:', error);
+    res.status(500).json({ error: 'Server error adding goal.' });
+  }
+});
+
+// Update a goal
+app.put('/api/goals/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, target_amount, current_amount, target_date } = req.body;
+
+    const [existing] = await pool.query('SELECT id FROM goals WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Goal not found or access denied.' });
+    }
+
+    await pool.query(
+      'UPDATE goals SET name = COALESCE(?, name), target_amount = COALESCE(?, target_amount), current_amount = COALESCE(?, current_amount), target_date = COALESCE(?, target_date) WHERE id = ?',
+      [name, target_amount, current_amount, target_date, id]
+    );
+
+    const [updatedGoal] = await pool.query('SELECT * FROM goals WHERE id = ?', [id]);
+    res.status(200).json(updatedGoal[0]);
+  } catch (error) {
+    console.error('Update goal error:', error);
+    res.status(500).json({ error: 'Server error updating goal.' });
+  }
+});
+
+// Delete a goal
+app.delete('/api/goals/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const [existing] = await pool.query('SELECT id FROM goals WHERE id = ? AND user_id = ?', [id, req.user.id]);
+    
+    if (existing.length === 0) {
+      return res.status(404).json({ error: 'Goal not found or access denied.' });
+    }
+
+    await pool.query('DELETE FROM goals WHERE id = ?', [id]);
+    res.status(200).json({ message: 'Goal deleted successfully.' });
+  } catch (error) {
+    console.error('Delete goal error:', error);
+    res.status(500).json({ error: 'Server error deleting goal.' });
+  }
+});
+
 // Start Server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

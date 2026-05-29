@@ -1,4 +1,6 @@
 import mysql from 'mysql2/promise';
+import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 
 dotenv.config({ override: true });
@@ -69,9 +71,56 @@ export async function initializeDatabase() {
       )
     `;
 
+    const createGoalsTable = `
+      CREATE TABLE IF NOT EXISTS goals (
+        id VARCHAR(36) PRIMARY KEY,
+        user_id VARCHAR(36) NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        target_amount DECIMAL(10, 2) NOT NULL,
+        current_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+        target_date DATE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `;
+
     await pool.query(createUsersTable);
     await pool.query(createTransactionsTable);
     await pool.query(createAssetsTable);
+    await pool.query(createGoalsTable);
+
+    // Seed a demo account for experimentation if it doesn't already exist.
+    const demoEmail = 'demo@finance.com';
+    const demoPassword = 'password123';
+    const [existingDemo] = await pool.query('SELECT id FROM users WHERE email = ?', [demoEmail]);
+
+    if (existingDemo.length === 0) {
+      const salt = await bcrypt.genSalt(10);
+      const passwordHash = await bcrypt.hash(demoPassword, salt);
+      const demoUserId = crypto.randomUUID();
+
+      await pool.query(
+        'INSERT INTO users (id, email, password_hash) VALUES (?, ?, ?)',
+        [demoUserId, demoEmail, passwordHash]
+      );
+
+      const defaultAssets = [
+        { id: crypto.randomUUID(), name: 'Account Balance', type: 'bank' },
+        { id: crypto.randomUUID(), name: 'Wallet (Cash)', type: 'cash' },
+        { id: crypto.randomUUID(), name: 'Coins', type: 'coins' },
+        { id: crypto.randomUUID(), name: 'Stocks', type: 'investment' },
+        { id: crypto.randomUUID(), name: 'Mutual Funds', type: 'investment' }
+      ];
+
+      for (const asset of defaultAssets) {
+        await pool.query(
+          'INSERT INTO assets (id, user_id, name, type, amount) VALUES (?, ?, ?, ?, 0)',
+          [asset.id, demoUserId, asset.name, asset.type]
+        );
+      }
+
+      console.log(`Demo user created: ${demoEmail} / ${demoPassword}`);
+    }
 
     console.log('Tables initialized successfully.');
   } catch (error) {

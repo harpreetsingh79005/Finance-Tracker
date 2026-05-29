@@ -82,5 +82,43 @@ export const api = {
     });
     if (!response.ok) throw new Error('Failed to delete asset');
     return response.json();
+  },
+
+  // Goals API
+  getGoals: async () => {
+    const response = await fetch(`${API_URL}/api/goals`, {
+      headers: getHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to fetch goals');
+    return response.json();
+  },
+
+  addGoal: async (goalData) => {
+    const response = await fetch(`${API_URL}/api/goals`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(goalData)
+    });
+    if (!response.ok) throw new Error('Failed to add goal');
+    return response.json();
+  },
+
+  updateGoal: async (id, goalData) => {
+    const response = await fetch(`${API_URL}/api/goals/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(goalData)
+    });
+    if (!response.ok) throw new Error('Failed to update goal');
+    return response.json();
+  },
+
+  deleteGoal: async (id) => {
+    const response = await fetch(`${API_URL}/api/goals/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders()
+    });
+    if (!response.ok) throw new Error('Failed to delete goal');
+    return response.json();
   }
 };

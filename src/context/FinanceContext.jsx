@@ -11,6 +11,7 @@ export function FinanceProvider({ children }) {
   const [transactions, setTransactions] = useState([]);
   const [assets, setAssets] = useState([]);
   const [theme, setTheme] = useLocalStorage('finance_theme_v3', 'dark');
+  const [monthlyBudget, setMonthlyBudget] = useLocalStorage('finance_monthly_budget_v1', 0);
   
   // Default to current month
   const [selectedMonth, setSelectedMonth] = useState(new Date());
@@ -134,6 +135,9 @@ export function FinanceProvider({ children }) {
   const allTimeTotals = calculateTotals(transactions);
 
   const walletTotal = walletAssets.reduce((acc, curr) => acc + curr.balance, 0);
+  const budgetUsage = monthlyBudget > 0 ? Math.min((totals.expenses / monthlyBudget) * 100, 100) : 0;
+  const budgetRemaining = monthlyBudget - totals.expenses;
+  const budgetStatus = monthlyBudget === 0 ? 'unset' : totals.expenses <= monthlyBudget ? 'on-track' : 'overspent';
 
   return (
     <FinanceContext.Provider value={{
@@ -149,6 +153,11 @@ export function FinanceProvider({ children }) {
       allTimeTotals,
       walletAssets,
       walletTotal,
+      monthlyBudget,
+      setMonthlyBudget,
+      budgetUsage,
+      budgetRemaining,
+      budgetStatus,
       theme,
       toggleTheme,
       selectedMonth,

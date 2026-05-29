@@ -49,6 +49,7 @@ function App() {
               <Route path="monthly-stats" element={<MonthlyStatsView />} />
               <Route path="about" element={<AboutCreator />} />
             </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </FinanceProvider>

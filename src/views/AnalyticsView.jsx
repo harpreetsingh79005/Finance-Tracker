@@ -1,87 +1,256 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth } from 'date-fns';
+import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, subMonths } from 'date-fns';
 import { formatCurrency } from '../utils/format';
 
+function InfoIcon({ title }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="ml-2 inline-block opacity-80" title={title}>
+      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" fill="currentColor" opacity="0.08" />
+      <path d="M11 10h2v6h-2zm0-4h2v2h-2z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function AnalyticsView() {
-  const { transactions, selectedMonth } = useFinance();
+  const { transactions, monthlyTransactions, selectedMonth } = useFinance();
 
-  const expenses = transactions.filter(t => t.type === 'expense' && isSameMonth(parseISO(t.date), selectedMonth));
-  const incomes = transactions.filter(t => t.type === 'income' && isSameMonth(parseISO(t.date), selectedMonth));
+  // Memoized calculations to avoid duplicate work
+  const {
+    incomes,
+    expenses,
+    totals,
+    categoryData,
+    trendData,
+    COLORS,
+    topCategory,
+    metrics,
+    insights
+  } = useMemo(() => {
+    const incomes = monthlyTransactions.filter(t => t.type === 'income').map(t => ({ ...t, amount: parseFloat(t.amount) }));
+    const expenses = monthlyTransactions.filter(t => t.type === 'expense').map(t => ({ ...t, amount: parseFloat(t.amount) }));
 
-  // Category breakdown
-  const categoryDataMap = expenses.reduce((acc, curr) => {
-    acc[curr.category] = (acc[curr.category] || 0) + parseFloat(curr.amount);
-    return acc;
-  }, {});
+    const incomeTotal = incomes.reduce((s, t) => s + t.amount, 0);
+    const expenseTotal = expenses.reduce((s, t) => s + t.amount, 0);
+    const savings = +(incomeTotal - expenseTotal).toFixed(2);
+    const savingsRate = incomeTotal > 0 ? +(savings / incomeTotal * 100).toFixed(1) : 0;
 
-  const categoryData = Object.keys(categoryDataMap).map(key => ({
-    name: key,
-    value: categoryDataMap[key]
-  })).sort((a, b) => b.value - a.value);
+    // Category breakdown
+    const categoryMap = {};
+    expenses.forEach(e => {
+      const key = e.category || 'Uncategorized';
+      categoryMap[key] = (categoryMap[key] || 0) + e.amount;
+    });
+    const categoryData = Object.keys(categoryMap).map(key => ({ name: key, value: +categoryMap[key].toFixed(2) })).sort((a, b) => b.value - a.value);
 
-  const COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+    const COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+    const topCategory = categoryData[0] || null;
 
-  // Monthly trends (Line chart over days of the selected month)
-  const daysInMonth = eachDayOfInterval({
-    start: startOfMonth(selectedMonth),
-    end: endOfMonth(selectedMonth)
-  });
+    // Daily trend for selected month
+    const days = eachDayOfInterval({ start: startOfMonth(selectedMonth), end: endOfMonth(selectedMonth) });
+    const trendMap = {};
+    days.forEach(d => { trendMap[format(d, 'yyyy-MM-dd')] = { name: format(d, 'dd MMM'), income: 0, expense: 0 }; });
+    monthlyTransactions.forEach(t => {
+      const d = format(parseISO(t.date), 'yyyy-MM-dd');
+      if (trendMap[d]) {
+        if (t.type === 'income') trendMap[d].income += parseFloat(t.amount);
+        else trendMap[d].expense += parseFloat(t.amount);
+      }
+    });
+    const trendData = Object.values(trendMap);
 
-  const trendDataMap = {};
-  daysInMonth.forEach(day => {
-    trendDataMap[format(day, 'yyyy-MM-dd')] = { name: format(day, 'dd MMM'), income: 0, expense: 0 };
-  });
+    // Performance metrics
+    const numTransactions = monthlyTransactions.length;
+    const avgDailySpending = days.length > 0 ? +(expenseTotal / days.length).toFixed(2) : 0;
+    const largestExpense = expenses.length > 0 ? expenses.reduce((m, t) => t.amount > m.amount ? t : m, expenses[0]) : null;
+    const largestIncome = incomes.length > 0 ? incomes.reduce((m, t) => t.amount > m.amount ? t : m, incomes[0]) : null;
 
-  [...incomes, ...expenses].forEach(t => {
-    const parsedDate = parseISO(t.date);
-    const dayStr = format(parsedDate, 'yyyy-MM-dd');
-    if (trendDataMap[dayStr]) {
-      if (t.type === 'income') trendDataMap[dayStr].income += parseFloat(t.amount);
-      else trendDataMap[dayStr].expense += parseFloat(t.amount);
+    // Compare to previous month for simple trend insight
+    const prevMonth = subMonths(selectedMonth, 1);
+    const prevExpenses = transactions.filter(t => t.type === 'expense' && isSameMonth(parseISO(t.date), prevMonth)).reduce((s, t) => s + parseFloat(t.amount), 0);
+    const expenseTrend = prevExpenses === 0 ? (expenseTotal > 0 ? 'increased' : 'stable') : (expenseTotal > prevExpenses ? 'increased' : (expenseTotal < prevExpenses ? 'decreased' : 'stable'));
+
+    const insights = {
+      topCategory: topCategory ? `${topCategory.name} (${formatCurrency(topCategory.value)})` : 'No expenses',
+      savings: formatCurrency(savings),
+      savingsRate: `${savingsRate}%`,
+      expenseTrend: `Spending has ${expenseTrend} compared to last month`,
+      monthlySummary: `In ${format(selectedMonth, 'MMMM yyyy')}, you earned ${formatCurrency(incomeTotal)} and spent ${formatCurrency(expenseTotal)}.`
+    };
+
+    const metrics = {
+      numTransactions,
+      avgDailySpending,
+      largestExpense,
+      largestIncome
+    };
+
+    return {
+      incomes, expenses,
+      totals: { income: incomeTotal, expense: expenseTotal, savings, savingsRate },
+      categoryData, trendData, COLORS, topCategory, metrics, insights
+    };
+  }, [monthlyTransactions, selectedMonth, transactions]);
+
+  // Header stats: best savings month, top spending category, avg monthly savings, total transactions
+  const headerStats = useMemo(() => {
+    const monthMap = {}; // key: yyyy-MM -> { income, expense }
+    transactions.forEach(t => {
+      const d = parseISO(t.date);
+      const key = format(d, 'yyyy-MM');
+      if (!monthMap[key]) monthMap[key] = { income: 0, expense: 0 };
+      if (t.type === 'income') monthMap[key].income += parseFloat(t.amount);
+      else monthMap[key].expense += parseFloat(t.amount);
+    });
+
+    const savingsByMonth = Object.keys(monthMap).map(k => ({ key: k, savings: +(monthMap[k].income - monthMap[k].expense).toFixed(2) }));
+    const best = savingsByMonth.length > 0 ? savingsByMonth.reduce((m, x) => x.savings > m.savings ? x : m, savingsByMonth[0]) : null;
+    const avgSavings = savingsByMonth.length > 0 ? +(savingsByMonth.reduce((s, x) => s + x.savings, 0) / savingsByMonth.length).toFixed(2) : 0;
+
+    return {
+      bestSavingsMonth: best ? format(parseISO(best.key + '-01'), 'MMM yyyy') : '—',
+      topSpendingCategory: insights.topCategory || '—',
+      avgMonthlySavings: avgSavings,
+      totalTransactions: transactions.length
+    };
+  }, [transactions, insights]);
+
+  // Financial health assessment
+  const financialHealth = useMemo(() => {
+    const rate = totals.savingsRate;
+    let status = 'Needs Attention';
+    let emoji = '🔴';
+    let color = 'text-destructive';
+    if (totals.income > totals.expense && rate >= 50) {
+      status = 'Excellent Financial Health';
+      emoji = '🟢';
+      color = 'text-success';
+    } else if (totals.income >= totals.expense && rate >= 20) {
+      status = 'Good Financial Health';
+      emoji = '🟡';
+      color = 'text-amber-400';
+    } else if (totals.expense > totals.income) {
+      status = 'Needs Attention';
+      emoji = '🔴';
+      color = 'text-destructive';
     }
-  });
+    return { status, emoji, color };
+  }, [totals]);
 
-  const trendData = Object.values(trendDataMap);
+  // Empty state when no transactions for the selected month
+  if (!monthlyTransactions || monthlyTransactions.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh] space-y-6 text-center">
+        <div className="text-6xl">📊</div>
+        <h2 className="text-2xl font-semibold">No analytics available yet</h2>
+        <p className="text-muted-foreground max-w-xl">Add income and expenses to unlock powerful financial insights, trends, and recommendations tailored to you.</p>
+        <div>
+          <button
+            onClick={() => (window.location.href = '/')}
+            className="px-4 py-2 rounded-md bg-gradient-to-r from-primary to-secondary text-white shadow hover:shadow-lg transition"
+          >
+            Add Your First Transaction
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-        <p className="text-muted-foreground mt-1">Deep dive into your financial habits for {format(selectedMonth, 'MMMM yyyy')}.</p>
+        <p className="text-muted-foreground mt-1">Premium financial insights for {format(selectedMonth, 'MMMM yyyy')}.</p>
+
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="flex items-center justify-between bg-card p-3 rounded-md shadow-sm transition hover:shadow-md">
+            <div>
+              <div className="text-xs text-muted-foreground">Best Savings Month</div>
+              <div className="text-sm font-semibold">{headerStats.bestSavingsMonth}</div>
+            </div>
+            <div className="text-2xl font-bold text-success">{formatCurrency(Math.max(0, insights ? parseFloat(insights.savings.replace(/[₹, ]/g, '')) : 0))}</div>
+          </div>
+
+          <div className="flex items-center justify-between bg-card p-3 rounded-md shadow-sm transition hover:shadow-md">
+            <div>
+              <div className="text-xs text-muted-foreground">Top Spending</div>
+              <div className="text-sm font-semibold">{headerStats.topSpendingCategory}</div>
+            </div>
+            <div className="text-2xl font-bold text-foreground">{/* small spacer */}
+              <InfoIcon title="Top spending category for the month" />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between bg-card p-3 rounded-md shadow-sm transition hover:shadow-md">
+            <div>
+              <div className="text-xs text-muted-foreground">Avg Monthly Savings</div>
+              <div className="text-sm font-semibold">{formatCurrency(headerStats.avgMonthlySavings)}</div>
+            </div>
+            <div className="text-2xl font-bold text-primary">▲</div>
+          </div>
+
+          <div className="flex items-center justify-between bg-card p-3 rounded-md shadow-sm transition hover:shadow-md">
+            <div>
+              <div className="text-xs text-muted-foreground">Total Transactions</div>
+              <div className="text-sm font-semibold">{headerStats.totalTransactions}</div>
+            </div>
+            <div className="text-2xl font-bold text-foreground">✦</div>
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="col-span-1 lg:col-span-2">
+      {/* Financial Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="bg-card/50 backdrop-blur-lg border border-primary/10">
+          <CardContent>
+            <div className="text-sm text-muted-foreground">Total Income</div>
+            <div className="text-2xl font-bold text-success mt-2">{formatCurrency(totals.income)}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/50 backdrop-blur-lg border border-primary/10">
+          <CardContent>
+            <div className="text-sm text-muted-foreground">Total Expenses</div>
+            <div className="text-2xl font-bold text-destructive mt-2">{formatCurrency(totals.expense)}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/50 backdrop-blur-lg border border-primary/10">
+          <CardContent>
+            <div className="text-sm text-muted-foreground">Total Savings</div>
+            <div className="text-2xl font-bold text-foreground mt-2">{formatCurrency(totals.savings)}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-card/50 backdrop-blur-lg border border-primary/10">
+          <CardContent>
+            <div className="text-sm text-muted-foreground">Savings Rate</div>
+            <div className="text-2xl font-bold text-primary mt-2">{totals.savingsRate}%</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-lg">Cash Flow Trend</CardTitle>
+            <CardTitle className="text-lg">Daily Spending Trend</CardTitle>
           </CardHeader>
-          <CardContent className="h-[400px]">
-             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendData} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-                <defs>
-                  <filter id="neonGlowLine" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.3} />
+          <CardContent className="h-[360px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trendData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.12} />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickFormatter={(value) => formatCurrency(value)} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', backdropFilter: 'blur(8px)', color: 'var(--foreground)' }}
-                  itemStyle={{ color: 'var(--foreground)' }}
-                  formatter={(value) => formatCurrency(value)}
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickFormatter={(v) => formatCurrency(v)} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', color: 'var(--foreground)' }}
+                  formatter={(value, name) => [formatCurrency(value), name === 'income' ? 'Income' : 'Expense']}
+                  labelFormatter={(label) => `${label}`}
                 />
-                <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                <Line type="monotone" dataKey="income" stroke="var(--success)" strokeWidth={4} dot={false} filter="url(#neonGlowLine)" activeDot={{ r: 8, fill: 'var(--success)', stroke: 'var(--card)', strokeWidth: 2 }} />
-                <Line type="monotone" dataKey="expense" stroke="var(--destructive)" strokeWidth={4} dot={false} filter="url(#neonGlowLine)" activeDot={{ r: 8, fill: 'var(--destructive)', stroke: 'var(--card)', strokeWidth: 2 }} />
+                <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: 8 }} />
+                <Line type="monotone" dataKey="income" name="Income" stroke="#22C55E" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={900} />
+                <Line type="monotone" dataKey="expense" name="Expense" stroke="#EF4444" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={800} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -89,69 +258,105 @@ export function AnalyticsView() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Expense Breakdown</CardTitle>
+            <CardTitle className="text-lg">Spending Breakdown</CardTitle>
           </CardHeader>
-          <CardContent className="h-[350px]">
+          <CardContent className="h-[360px] flex flex-col items-center justify-center">
             {categoryData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <defs>
-                    <filter id="neonGlowPie" x="-20%" y="-20%" width="140%" height="140%">
-                      <feGaussianBlur stdDeviation="3" result="blur" />
-                      <feMerge>
-                        <feMergeNode in="blur" />
-                        <feMergeNode in="SourceGraphic" />
-                      </feMerge>
-                    </filter>
-                  </defs>
-                  <Pie
-                    data={categoryData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={80}
-                    outerRadius={120}
-                    paddingAngle={5}
-                    dataKey="value"
-                    stroke="none"
-                  >
-                    {categoryData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} style={{ filter: 'url(#neonGlowPie)' }} />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', backdropFilter: 'blur(8px)', color: 'var(--foreground)' }}
-                    formatter={(value) => formatCurrency(value)}
-                    itemStyle={{ color: 'var(--foreground)' }}
-                  />
-                  <Legend verticalAlign="bottom" height={36} iconType="circle" />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                No expense data for this month.
+              <div className="w-full flex-1 flex flex-col items-center justify-center">
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie data={categoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={100} paddingAngle={4} isAnimationActive={true} animationDuration={900}>
+                      {categoryData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} stroke={entry === topCategory ? '#fff' : 'none'} strokeWidth={entry === topCategory ? 2 : 0} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v) => formatCurrency(v)} contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', color: 'var(--foreground)' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+
+                <div className="w-full mt-4 px-4">
+                  {categoryData.map((c, i) => {
+                    const percent = ((c.value / (categoryData.reduce((s, x) => s + x.value, 0) || 1)) * 100).toFixed(1);
+                    return (
+                      <div key={c.name} className={`flex items-center justify-between py-2 ${i === 0 ? 'bg-white/3 rounded-md p-2' : ''}`}>
+                        <div className="flex items-center gap-3">
+                          <div style={{ width: 12, height: 12, backgroundColor: COLORS[i % COLORS.length] }} className="rounded-full" />
+                          <div className="text-sm font-medium">{c.name}</div>
+                        </div>
+                        <div className="text-sm text-muted-foreground">{formatCurrency(c.value)} · {percent}%</div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
+            ) : (
+              <div className="text-muted-foreground">No expense data for this month.</div>
             )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Smart Financial Insights</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs text-muted-foreground">Financial Health</div>
+                  <div className={`text-sm font-semibold ${financialHealth.color}`}>{financialHealth.emoji} {financialHealth.status}</div>
+                </div>
+                <div className="text-sm text-muted-foreground flex items-center">
+                  <span className="mr-2">Savings rate:</span>
+                  <div className="font-medium text-foreground">{totals.savingsRate}%</div>
+                  <InfoIcon title="Savings rate = (income - expenses) / income" />
+                </div>
+              </div>
+
+              <div className="text-sm text-muted-foreground"><strong>Top spending category:</strong> <span className="text-foreground">{insights.topCategory}</span> <InfoIcon title="Category contributing most to expenses" /></div>
+              <div className="text-sm text-muted-foreground"><strong>Trend:</strong> <span className="text-foreground">{insights.expenseTrend}</span></div>
+              <div className="text-sm text-muted-foreground"><strong>Summary:</strong> <span className="text-foreground">{insights.monthlySummary}</span></div>
+            </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Top Expenses</CardTitle>
+            <CardTitle className="text-lg">Performance Metrics</CardTitle>
           </CardHeader>
           <CardContent>
-             <div className="space-y-4 mt-4">
-              {categoryData.slice(0, 5).map((category, index) => (
-                <div key={index} className="flex items-center justify-between group p-2 rounded-lg hover:bg-white/[0.02] transition-colors duration-300">
-                  <div className="flex items-center gap-3">
-                    <div className="w-3 h-3 rounded-full shadow-[0_0_8px_currentColor]" style={{ backgroundColor: COLORS[index % COLORS.length], color: COLORS[index % COLORS.length] }}></div>
-                    <span className="font-medium">{category.name}</span>
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <div className="flex justify-between"><span>Number of transactions</span><span className="font-medium text-foreground">{metrics.numTransactions}</span></div>
+              <div className="flex justify-between"><span>Average daily spending <InfoIcon title="Average across days in selected month" /></span><span className="font-medium text-foreground">{formatCurrency(metrics.avgDailySpending)}</span></div>
+              <div className="flex justify-between"><span>Largest expense <InfoIcon title="Single largest expense this month" /></span><span className="font-medium text-foreground">{metrics.largestExpense ? `${metrics.largestExpense.category || ''} · ${formatCurrency(metrics.largestExpense.amount)}` : '—'}</span></div>
+              <div className="flex justify-between"><span>Largest income <InfoIcon title="Single largest income this month" /></span><span className="font-medium text-foreground">{metrics.largestIncome ? `${metrics.largestIncome.source || ''} · ${formatCurrency(metrics.largestIncome.amount)}` : '—'}</span></div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">🚀 Upcoming Features</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-3">
+              {[
+                'Export Reports (PDF & CSV)',
+                'Goal Tracking',
+                'Smart Budget Planner',
+                'Financial Health Score',
+                'Mobile App',
+                'Investment Tracking'
+              ].map((feat) => (
+                <div key={feat} className="p-3 rounded-md bg-card/70 hover:bg-white/3 transition transform hover:scale-[1.01] shadow-sm hover:shadow-md">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">{feat}</div>
+                    <div className="text-xs text-muted-foreground">Planned</div>
                   </div>
-                  <span className="text-muted-foreground font-medium group-hover:text-foreground transition-colors">{formatCurrency(category.value)}</span>
                 </div>
               ))}
-              {categoryData.length === 0 && (
-                <div className="text-center text-muted-foreground py-8">No expenses found</div>
-              )}
             </div>
           </CardContent>
         </Card>

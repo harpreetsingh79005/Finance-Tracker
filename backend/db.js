@@ -1,9 +1,13 @@
 import mysql from 'mysql2/promise';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 
-dotenv.config({ override: true });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
 // Create a connection pool to the database
 console.log('DB_PASSWORD is:', process.env.DB_PASSWORD);

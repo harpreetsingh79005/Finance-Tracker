@@ -3,11 +3,15 @@ import cors from 'cors';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { pool, initializeDatabase } from './db.js';
 
 dotenv.config({ override: true });
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_finance_key_123!';
@@ -396,6 +400,16 @@ app.delete('/api/goals/:id', authenticateToken, async (req, res) => {
     console.error('Delete goal error:', error);
     res.status(500).json({ error: 'Server error deleting goal.' });
   }
+});
+
+// Serve frontend build if available
+const buildPath = path.resolve(__dirname, '../build');
+app.use(express.static(buildPath));
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    return next();
+  }
+  res.sendFile(path.join(buildPath, 'index.html'));
 });
 
 // Start Server

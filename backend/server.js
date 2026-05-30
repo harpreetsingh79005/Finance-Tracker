@@ -5,8 +5,6 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { pool, initializeDatabase } from './db.js';
-import path from 'path';
-import { fileURLToPath } from 'url';
 
 dotenv.config({ override: true });
 
@@ -399,14 +397,7 @@ app.delete('/api/goals/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Server error deleting goal.' });
   }
 });
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
-app.use(express.static(path.join(__dirname, '../build')));
-
-app.get('/*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../build/index.html'));
-});
 // Start Server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

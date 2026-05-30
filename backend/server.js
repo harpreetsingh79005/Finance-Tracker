@@ -4,9 +4,9 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { pool, initializeDatabase } from './db.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { pool, initializeDatabase } from './db.js';
 
 dotenv.config({ override: true });
 
@@ -399,9 +399,6 @@ app.delete('/api/goals/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Server error deleting goal.' });
   }
 });
-import path from 'path';
-import { fileURLToPath } from 'url';
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 

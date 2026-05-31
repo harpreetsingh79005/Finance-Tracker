@@ -22,7 +22,7 @@ export function LoginView() {
       await login(email, password);
       navigate('/');
     } catch (err) {
-      setError('Failed to log in. Check your credentials.');
+      setError(err.message || 'Failed to log in. Check your credentials.');
       console.error(err);
     } finally {
       setLoading(false);
@@ -91,6 +91,9 @@ export function LoginView() {
               Sign up
             </Link>
           </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground/80">
+            Demo: demo@finance.com / password123
+          </p>
         </CardContent>
       </Card>
     </div>

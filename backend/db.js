@@ -10,7 +10,6 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
 // Create a connection pool to the database
-console.log('DB_PASSWORD is:', process.env.DB_PASSWORD);
 export const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
   port: process.env.DB_PORT || 3306,

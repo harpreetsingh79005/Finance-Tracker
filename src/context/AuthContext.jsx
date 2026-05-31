@@ -6,6 +6,26 @@ const AuthContext = createContext(undefined);
 // We will default to http://localhost:5000/api if VITE_API_URL is not set.
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+async function parseJsonResponse(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {};
+  }
+}
+
+async function authFetch(path, options) {
+  try {
+    return await fetch(`${API_URL}${path}`, options);
+  } catch {
+    throw new Error(
+      'Cannot reach the API server. Run `npm run dev:backend` in a second terminal (or `npm run dev:all` to start both).'
+    );
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -16,7 +36,7 @@ export function AuthProvider({ children }) {
       const token = localStorage.getItem('token');
       if (token) {
         try {
-          const res = await fetch(`${API_URL}/api/auth/me`, {
+          const res = await authFetch('/api/auth/me', {
             headers: {
               'Authorization': `Bearer ${token}`
             }
@@ -40,7 +60,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signup = async (email, password) => {
-    const res = await fetch(`${API_URL}/api/auth/register`, {
+    const res = await authFetch('/api/auth/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -48,7 +68,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify({ email, password })
     });
     
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     
     if (!res.ok) {
       throw new Error(data.error || 'Failed to sign up');
@@ -60,7 +80,7 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (email, password) => {
-    const res = await fetch(`${API_URL}/api/auth/login`, {
+    const res = await authFetch('/api/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -68,7 +88,7 @@ export function AuthProvider({ children }) {
       body: JSON.stringify({ email, password })
     });
     
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     
     if (!res.ok) {
       throw new Error(data.error || 'Failed to login');
@@ -86,7 +106,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{ user, login, signup, logout, loading }}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 }

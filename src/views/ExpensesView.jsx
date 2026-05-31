@@ -10,12 +10,18 @@ import { Plus } from 'lucide-react';
 export function ExpensesView() {
   const { monthlyTransactions, deleteTransaction, addTransaction } = useFinance();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const expenses = monthlyTransactions.filter(t => t.type === 'expense');
 
-  const handleAdd = (data) => {
-    addTransaction(data);
-    setIsModalOpen(false);
+  const handleAdd = async (data) => {
+    try {
+      setFormError('');
+      await addTransaction(data);
+      setIsModalOpen(false);
+    } catch (err) {
+      setFormError(err.message || 'Could not save expense.');
+    }
   };
 
   return (
@@ -41,6 +47,9 @@ export function ExpensesView() {
         onClose={() => setIsModalOpen(false)}
         title="Add New Expense"
       >
+        {formError && (
+          <p className="mb-3 text-sm text-destructive">{formError}</p>
+        )}
         <TransactionForm
           type="expense"
           onSubmit={handleAdd}

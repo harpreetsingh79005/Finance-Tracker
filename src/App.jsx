@@ -17,7 +17,11 @@ const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        Loading...
+      </div>
+    );
   }
   
   if (!user) {
@@ -35,6 +39,10 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginView />} />
             <Route path="/signup" element={<SignupView />} />
+
+            <Route path="/about" element={<Layout />}>
+              <Route index element={<AboutCreator />} />
+            </Route>
             
             <Route path="/" element={
               <ProtectedRoute>

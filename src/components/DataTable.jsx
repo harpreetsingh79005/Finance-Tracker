@@ -1,5 +1,6 @@
 import React from 'react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
+import { parseTransactionDate } from '../utils/parseTransactionDate';
 import { Trash2 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { formatCurrency } from '../utils/format';
@@ -30,7 +31,7 @@ export function DataTable({ data, type, onDelete }) {
             <tr key={row.id} className="group hover:bg-white/[0.02] transition-colors duration-300">
               <td className="px-6 py-4 whitespace-nowrap text-muted-foreground relative">
                 <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_rgba(139,92,246,0.8)]" />
-                {format(parseISO(row.date), 'MMM dd yyyy, HH:mm')}
+                {format(parseTransactionDate(row.date), 'MMM dd yyyy, HH:mm')}
               </td>
               <td className="px-6 py-4 font-medium text-foreground">
                 {row.type === 'income' ? row.source : row.description}

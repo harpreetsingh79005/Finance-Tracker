@@ -10,12 +10,18 @@ import { Plus } from 'lucide-react';
 export function IncomeView() {
   const { monthlyTransactions, deleteTransaction, addTransaction } = useFinance();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const incomes = monthlyTransactions.filter(t => t.type === 'income');
 
-  const handleAdd = (data) => {
-    addTransaction(data);
-    setIsModalOpen(false);
+  const handleAdd = async (data) => {
+    try {
+      setFormError('');
+      await addTransaction(data);
+      setIsModalOpen(false);
+    } catch (err) {
+      setFormError(err.message || 'Could not save income.');
+    }
   };
 
   return (
@@ -41,6 +47,9 @@ export function IncomeView() {
         onClose={() => setIsModalOpen(false)}
         title="Add New Income"
       >
+        {formError && (
+          <p className="mb-3 text-sm text-destructive">{formError}</p>
+        )}
         <TransactionForm
           type="income"
           onSubmit={handleAdd}

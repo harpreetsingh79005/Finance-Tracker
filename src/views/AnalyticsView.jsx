@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, subMonths } from 'date-fns';
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, subMonths } from 'date-fns';
+import { parseTransactionDate } from '../utils/parseTransactionDate';
 import { formatCurrency } from '../utils/format';
 
 function InfoIcon({ title }) {
@@ -53,7 +54,7 @@ export function AnalyticsView() {
     const trendMap = {};
     days.forEach(d => { trendMap[format(d, 'yyyy-MM-dd')] = { name: format(d, 'dd MMM'), income: 0, expense: 0 }; });
     monthlyTransactions.forEach(t => {
-      const d = format(parseISO(t.date), 'yyyy-MM-dd');
+      const d = format(parseTransactionDate(t.date), 'yyyy-MM-dd');
       if (trendMap[d]) {
         if (t.type === 'income') trendMap[d].income += parseFloat(t.amount);
         else trendMap[d].expense += parseFloat(t.amount);
@@ -69,7 +70,7 @@ export function AnalyticsView() {
 
     // Compare to previous month for simple trend insight
     const prevMonth = subMonths(selectedMonth, 1);
-    const prevExpenses = transactions.filter(t => t.type === 'expense' && isSameMonth(parseISO(t.date), prevMonth)).reduce((s, t) => s + parseFloat(t.amount), 0);
+    const prevExpenses = transactions.filter(t => t.type === 'expense' && isSameMonth(parseTransactionDate(t.date), prevMonth)).reduce((s, t) => s + parseFloat(t.amount), 0);
     const expenseTrend = prevExpenses === 0 ? (expenseTotal > 0 ? 'increased' : 'stable') : (expenseTotal > prevExpenses ? 'increased' : (expenseTotal < prevExpenses ? 'decreased' : 'stable'));
 
     const insights = {
@@ -98,7 +99,7 @@ export function AnalyticsView() {
   const headerStats = useMemo(() => {
     const monthMap = {}; // key: yyyy-MM -> { income, expense }
     transactions.forEach(t => {
-      const d = parseISO(t.date);
+      const d = parseTransactionDate(t.date);
       const key = format(d, 'yyyy-MM');
       if (!monthMap[key]) monthMap[key] = { income: 0, expense: 0 };
       if (t.type === 'income') monthMap[key].income += parseFloat(t.amount);
@@ -110,7 +111,7 @@ export function AnalyticsView() {
     const avgSavings = savingsByMonth.length > 0 ? +(savingsByMonth.reduce((s, x) => s + x.savings, 0) / savingsByMonth.length).toFixed(2) : 0;
 
     return {
-      bestSavingsMonth: best ? format(parseISO(best.key + '-01'), 'MMM yyyy') : '—',
+      bestSavingsMonth: best ? format(parseTransactionDate(best.key + '-01'), 'MMM yyyy') : '—',
       topSpendingCategory: insights.topCategory || '—',
       avgMonthlySavings: avgSavings,
       totalTransactions: transactions.length

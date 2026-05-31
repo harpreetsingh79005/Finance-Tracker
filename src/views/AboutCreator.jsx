@@ -1,11 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
-import { Button } from '../components/Button';
 import { User, Mail } from 'lucide-react';
-import { format } from 'date-fns';
 
 export function AboutCreator() {
-  const profileSrc = `${import.meta.env.BASE_URL}assets/harpreet.jpg`; // Place the uploaded image in public/assets/harpreet.jpg
+  const [profileError, setProfileError] = useState(false);
+  const profileSrc = `${import.meta.env.BASE_URL}assets/harpreet.jpg`;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -22,14 +21,18 @@ export function AboutCreator() {
           <CardContent>
             <div className="flex flex-col md:flex-row gap-6 items-start">
               <div className="flex-shrink-0">
-                <div className="w-36 h-36 rounded-full overflow-hidden relative" style={{boxShadow: '0 0 18px rgba(139,92,246,0.28), 0 0 34px rgba(99,102,241,0.12)'}}>
-                  <img
-                    src={profileSrc}
-                    alt="Harpreet Singh"
-                    className="w-full h-full object-cover filter brightness-105 contrast-105 saturate-110"
-                    style={{display: 'block'}}
-                  />
-                  <div style={{position:'absolute', inset:0, borderRadius:'9999px', boxShadow:'0 0 28px rgba(99,102,241,0.12) inset'}} />
+                <div className="w-36 h-36 rounded-full overflow-hidden relative flex items-center justify-center bg-primary/10" style={{boxShadow: '0 0 18px rgba(139,92,246,0.28), 0 0 34px rgba(99,102,241,0.12)'}}>
+                  {profileError ? (
+                    <User className="w-16 h-16 text-primary/70" aria-hidden />
+                  ) : (
+                    <img
+                      src={profileSrc}
+                      alt="Harpreet Singh"
+                      className="w-full h-full object-cover filter brightness-105 contrast-105 saturate-110"
+                      onError={() => setProfileError(true)}
+                    />
+                  )}
+                  <div style={{position:'absolute', inset:0, borderRadius:'9999px', boxShadow:'0 0 28px rgba(99,102,241,0.12) inset', pointerEvents:'none'}} />
                 </div>
               </div>
 

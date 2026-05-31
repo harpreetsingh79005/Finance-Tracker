@@ -3,6 +3,7 @@ import cors from 'cors';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -16,7 +17,23 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_finance_key_123!';
 
-app.use(cors());
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://harpreetsingh79005.github.io',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const ok = allowedOrigins.some(
+        (allowed) => origin === allowed || origin.startsWith(`${allowed}/`)
+      );
+      callback(null, ok);
+    },
+  })
+);
 app.use(express.json());
 
 // Initialize the database on startup
@@ -37,6 +54,15 @@ const authenticateToken = (req, res, next) => {
 };
 
 // --- Routes ---
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true, service: 'finance-tracker-api' });
+  } catch (error) {
+    res.status(503).json({ ok: false, error: 'Database unavailable' });
+  }
+});
 
 // Register
 app.post('/api/auth/register', async (req, res) => {
@@ -402,15 +428,15 @@ app.delete('/api/goals/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// Serve frontend build if available
+// Optional: serve frontend build when running API locally with `npm run build` in repo root
 const buildPath = path.resolve(__dirname, '../build');
-app.use(express.static(buildPath));
-app.use((req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    return next();
-  }
-  res.sendFile(path.join(buildPath, 'index.html'));
-});
+if (fs.existsSync(path.join(buildPath, 'index.html'))) {
+  app.use(express.static(buildPath));
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(buildPath, 'index.html'));
+  });
+}
 
 // Start Server (0.0.0.0 required for Railway/Render/Docker)
 app.listen(PORT, '0.0.0.0', () => {

@@ -9,34 +9,43 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '.env'), override: true });
 
+const dbHost = process.env.DB_HOST || 'localhost';
+const isLocalDb = ['localhost', '127.0.0.1'].includes(dbHost);
+const useSsl =
+  process.env.DB_SSL === 'true' ||
+  (!isLocalDb && process.env.DB_SSL !== 'false');
+
 // Create a connection pool to the database
 export const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 3306,
+  host: dbHost,
+  port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'finance_tracker',
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  timezone: 'Z'
+  timezone: 'Z',
+  ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 
 // Function to initialize the database and tables
 export async function initializeDatabase() {
   try {
-    // Connect without database first to ensure it exists
-    const connection = await mysql.createConnection({
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-});
-
-    await connection.query(`CREATE DATABASE IF NOT EXISTS ${process.env.DB_NAME || 'finance_tracker'}`);
-    await connection.end();
-
-    console.log('Database checked/created successfully.');
+    // Managed hosts (e.g. Railway MySQL) already provide a database — skip CREATE DATABASE
+    if (isLocalDb) {
+      const connection = await mysql.createConnection({
+        host: dbHost,
+        port: Number(process.env.DB_PORT) || 3306,
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+      });
+      await connection.query(
+        `CREATE DATABASE IF NOT EXISTS ${process.env.DB_NAME || 'finance_tracker'}`
+      );
+      await connection.end();
+      console.log('Database checked/created successfully.');
+    }
 
     // Create Tables
     const createUsersTable = `

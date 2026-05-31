@@ -1,6 +1,4 @@
-# Builds the React app and publishes to GitHub Pages.
-# Repo Settings → Pages → Source: "GitHub Actions"
-# Add secret or variable VITE_API_URL = your live backend URL (e.g. Railway)
+# Builds React and publishes to the gh-pages branch (works with "Deploy from branch" in Pages settings).
 
 name: Deploy frontend (GitHub Pages)
 
@@ -10,16 +8,10 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
+  contents: write
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,21 +29,11 @@ jobs:
       - name: Build for GitHub Pages
         run: npm run build:pages
         env:
-          # Set in: Settings → Secrets and variables → Actions → VITE_API_URL
-          VITE_API_URL: ${{ vars.VITE_API_URL || secrets.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Deploy to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: build
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build
+          publish_branch: gh-pages

@@ -412,7 +412,7 @@ app.use((req, res, next) => {
   res.sendFile(path.join(buildPath, 'index.html'));
 });
 
-// Start Server
-app.listen(PORT, () => {
+// Start Server (0.0.0.0 required for Railway/Render/Docker)
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
 });

@@ -1,0 +1,24 @@
+# Optional: deploy API to Railway via CLI.
+# Easier option: railway.app → New Project → Deploy from GitHub → set Root Directory to "backend"
+# and add DB_* / JWT_SECRET env vars there (same as backend/.env locally).
+
+name: Deploy backend (Railway)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Deploy backend
+        working-directory: backend
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: railway up --detach

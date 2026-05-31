@@ -1,0 +1,57 @@
+# Builds the React app and publishes to GitHub Pages.
+# Repo Settings → Pages → Source: "GitHub Actions"
+# Add secret or variable VITE_API_URL = your live backend URL (e.g. Railway)
+
+name: Deploy frontend (GitHub Pages)
+
+on:
+  push:
+    branches: [main, feature/about-creator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for GitHub Pages
+        run: npm run build:pages
+        env:
+          # Set in: Settings → Secrets and variables → Actions → VITE_API_URL
+          VITE_API_URL: ${{ vars.VITE_API_URL || secrets.VITE_API_URL }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

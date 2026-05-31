@@ -1,15 +1,26 @@
-# Optional: deploy API to Railway via CLI.
-# Easier option: railway.app → New Project → Deploy from GitHub → set Root Directory to "backend"
-# and add DB_* / JWT_SECRET env vars there (same as backend/.env locally).
+# Deploy Express API to Railway.
+# First-time setup (one time only):
+#   1. railway.app → New Project → Deploy from GitHub → Finance-Tracker
+#   2. Service Settings → Root Directory = backend
+#   3. Add Variables (see DEPLOY.md or backend/.env.example)
+#   4. Generate public domain under Networking
+#
+# Optional CI deploy: add GitHub secret RAILWAY_TOKEN (from railway.app/account/tokens)
 
 name: Deploy backend (Railway)
 
 on:
+  push:
+    branches: [main, feature/about-creator]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend-railway.yml"
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/about-creator' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,8 +28,13 @@ jobs:
       - name: Install Railway CLI
         run: npm install -g @railway/cli
 
-      - name: Deploy backend
+      - name: Deploy to Railway
         working-directory: backend
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        run: railway up --detach
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::warning::No RAILWAY_TOKEN secret. Use railway.app → Deploy from GitHub (recommended)."
+            exit 0
+          fi
+          railway up --detach

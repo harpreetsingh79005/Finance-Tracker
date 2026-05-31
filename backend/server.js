@@ -55,10 +55,19 @@ const authenticateToken = (req, res, next) => {
 
 // --- Routes ---
 
+app.get('/', (_req, res) => {
+  res.json({
+    ok: true,
+    service: 'finance-tracker-api',
+    health: '/api/health',
+    version: '2',
+  });
+});
+
 app.get('/api/health', async (_req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'finance-tracker-api' });
+    res.json({ ok: true, service: 'finance-tracker-api', database: 'connected' });
   } catch (error) {
     res.status(503).json({ ok: false, error: 'Database unavailable' });
   }

@@ -29,6 +29,10 @@ export const pool = mysql.createPool({
   ...(useSsl ? { ssl: { rejectUnauthorized: true } } : {}),
 });
 
+pool.on('error', (err) => {
+  console.error('Database connection pool error:', err);
+});
+
 // Function to initialize the database and tables
 export async function initializeDatabase() {
   try {
@@ -61,13 +65,14 @@ export async function initializeDatabase() {
       CREATE TABLE IF NOT EXISTS transactions (
         id VARCHAR(36) PRIMARY KEY,
         user_id VARCHAR(36) NOT NULL,
-        type ENUM('income', 'expense') NOT NULL,
+        type ENUM('income', 'expense', 'adjustment', 'loan_settlement') NOT NULL,
         amount DECIMAL(10, 2) NOT NULL,
         date DATETIME NOT NULL,
         source VARCHAR(255),
         description VARCHAR(255),
         category VARCHAR(100),
         walletId VARCHAR(50),
+        debt_id VARCHAR(36) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
@@ -100,8 +105,104 @@ export async function initializeDatabase() {
 
     await pool.query(createUsersTable);
     await pool.query(createTransactionsTable);
+
+    // Alter transactions type column to include 'adjustment' and 'loan_settlement' if not already present
+    try {
+      await pool.query(
+        "ALTER TABLE transactions MODIFY COLUMN type ENUM('income', 'expense', 'adjustment', 'loan_settlement') NOT NULL"
+      );
+    } catch (alterError) {
+      console.warn('Failed to alter transactions type enum:', alterError.message);
+    }
+
+    try {
+      await pool.query("ALTER TABLE transactions ADD COLUMN debt_id VARCHAR(36) NULL");
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') {
+        console.warn('Failed to add debt_id column:', err.message);
+      }
+    }
+
+    const createDebtsLoansTable = `
+      CREATE TABLE IF NOT EXISTS debts_loans (
+        id VARCHAR(36) PRIMARY KEY,
+        user_id VARCHAR(36) NOT NULL,
+        type ENUM('receivable', 'payable') NOT NULL,
+        person_name VARCHAR(255) NOT NULL,
+        amount DECIMAL(10, 2) NOT NULL,
+        date_given DATETIME NOT NULL,
+        due_date DATE,
+        notes VARCHAR(255),
+        status ENUM('pending', 'repaid') NOT NULL DEFAULT 'pending',
+        walletId VARCHAR(50),
+        is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `;
+
+    const createWorkspaceTablesTable = `
+      CREATE TABLE IF NOT EXISTS workspace_tables (
+        id VARCHAR(36) PRIMARY KEY,
+        user_id VARCHAR(36) NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        columns_config LONGTEXT NOT NULL,
+        is_favorite TINYINT(1) DEFAULT 0,
+        is_pinned TINYINT(1) DEFAULT 0,
+        is_archived TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `;
+
+    const createWorkspaceRowsTable = `
+      CREATE TABLE IF NOT EXISTS workspace_rows (
+        id VARCHAR(36) PRIMARY KEY,
+        table_id VARCHAR(36) NOT NULL,
+        row_order INT NOT NULL,
+        cells LONGTEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (table_id) REFERENCES workspace_tables(id) ON DELETE CASCADE
+      )
+    `;
+
     await pool.query(createAssetsTable);
     await pool.query(createGoalsTable);
+    await pool.query(createDebtsLoansTable);
+    await pool.query(createWorkspaceTablesTable);
+    await pool.query(createWorkspaceRowsTable);
+
+    // Alter tables for settings and repaid timestamp
+    try {
+      await pool.query("ALTER TABLE users ADD COLUMN monthly_budget DECIMAL(10, 2) NOT NULL DEFAULT 0.00");
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') {
+        console.warn('Failed to add monthly_budget column:', err.message);
+      }
+    }
+    try {
+      await pool.query("ALTER TABLE users ADD COLUMN theme VARCHAR(20) NOT NULL DEFAULT 'dark'");
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') {
+        console.warn('Failed to add theme column:', err.message);
+      }
+    }
+    try {
+      await pool.query("ALTER TABLE debts_loans ADD COLUMN repaid_at DATETIME");
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') {
+        console.warn('Failed to add repaid_at column:', err.message);
+      }
+    }
+    try {
+      await pool.query("ALTER TABLE debts_loans ADD COLUMN is_deleted TINYINT(1) NOT NULL DEFAULT 0");
+    } catch (err) {
+      if (err.code !== 'ER_DUP_FIELDNAME') {
+        console.warn('Failed to add is_deleted column:', err.message);
+      }
+    }
 
     // Seed a demo account for experimentation if it doesn't already exist.
     const demoEmail = 'demo@finance.com';

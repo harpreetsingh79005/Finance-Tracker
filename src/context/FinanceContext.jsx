@@ -19,6 +19,7 @@ export function FinanceProvider({ children }) {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState([]);
   const [assets, setAssets] = useState([]);
+  const [debts, setDebts] = useState([]);
   const [monthlyBudget, setMonthlyBudgetState] = useState(0);
   const [theme, setTheme] = useLocalStorage('finance_theme_v3', 'dark');
   const [selectedMonth, setSelectedMonth] = useState(new Date());
@@ -29,29 +30,40 @@ export function FinanceProvider({ children }) {
     if (!snapshot) return;
     setTransactions(snapshot.transactions);
     setAssets(snapshot.assets);
+    setDebts(snapshot.debts || []);
     setMonthlyBudgetState(snapshot.monthlyBudget);
   }, []);
 
   const persistSnapshot = useCallback(
-    (txs, asts, budget) => {
+    (txs, asts, budget, debtsList) => {
       if (!user?.id) return;
       saveUserData(user.id, {
         transactions: txs,
         assets: asts,
         monthlyBudget: budget,
+        debts: debtsList,
       });
     },
     [user]
   );
 
-  const setMonthlyBudget = (value) => {
-    setMonthlyBudgetState((prev) => (typeof value === 'function' ? value(prev) : value));
+  const setMonthlyBudget = async (value) => {
+    const nextValue = typeof value === 'function' ? value(monthlyBudget) : value;
+    setMonthlyBudgetState(nextValue);
+    if (user) {
+      try {
+        await api.updateSettings({ monthly_budget: nextValue });
+      } catch (err) {
+        console.error('Failed to auto-save budget to database:', err);
+      }
+    }
   };
 
   const fetchData = useCallback(async () => {
     if (!user) {
       setTransactions([]);
       setAssets([]);
+      setDebts([]);
       setMonthlyBudgetState(0);
       setDataReady(false);
       setSaveError(null);
@@ -70,9 +82,10 @@ export function FinanceProvider({ children }) {
     }
 
     try {
-      const [serverTx, serverAssets] = await Promise.all([
+      const [serverTx, serverAssets, serverDebts] = await Promise.all([
         api.getTransactions(),
         api.getAssets(),
+        api.getDebts(),
       ]);
 
       let mergedTx = serverTx;
@@ -95,12 +108,16 @@ export function FinanceProvider({ children }) {
       }
 
       const mergedAssets = serverAssets.length > 0 ? serverAssets : local?.assets || [];
-      const budget = initialBudget;
+      const mergedDebts = serverDebts.length > 0 ? serverDebts : local?.debts || [];
+      const budget = user.monthly_budget !== undefined ? parseFloat(user.monthly_budget) : initialBudget;
+      const currentTheme = user.theme || theme;
 
       setTransactions(mergedTx);
       setAssets(mergedAssets);
+      setDebts(mergedDebts);
       setMonthlyBudgetState(budget);
-      persistSnapshot(mergedTx, mergedAssets, budget);
+      setTheme(currentTheme);
+      persistSnapshot(mergedTx, mergedAssets, budget, mergedDebts);
       setSaveError(null);
     } catch (error) {
       console.error('Error fetching data from server:', error);
@@ -122,8 +139,8 @@ export function FinanceProvider({ children }) {
 
   useEffect(() => {
     if (!user?.id || !dataReady) return;
-    persistSnapshot(transactions, assets, monthlyBudget);
-  }, [transactions, assets, monthlyBudget, user, dataReady, persistSnapshot]);
+    persistSnapshot(transactions, assets, monthlyBudget, debts);
+  }, [transactions, assets, monthlyBudget, debts, user, dataReady, persistSnapshot]);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -134,8 +151,16 @@ export function FinanceProvider({ children }) {
     }
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  const toggleTheme = async () => {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    if (user) {
+      try {
+        await api.updateSettings({ theme: nextTheme });
+      } catch (err) {
+        console.error('Failed to auto-save theme to database:', err);
+      }
+    }
   };
 
   const addTransaction = async (transaction) => {
@@ -171,6 +196,10 @@ export function FinanceProvider({ children }) {
       await api.deleteTransaction(id);
       setSaveError(null);
     } catch (error) {
+      if (error.status === 404) {
+        setSaveError(null);
+        return;
+      }
       console.error('Error deleting transaction:', error);
       setTransactions(previous);
       throw error;
@@ -200,7 +229,7 @@ export function FinanceProvider({ children }) {
 
     try {
       const updated = await api.updateAsset(id, assetData);
-      setAssets((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      await fetchData();
       setSaveError(null);
       return updated;
     } catch (error) {
@@ -219,8 +248,96 @@ export function FinanceProvider({ children }) {
       await api.deleteAsset(id);
       setSaveError(null);
     } catch (error) {
+      if (error.status === 404) {
+        setSaveError(null);
+        return;
+      }
       console.error('Error deleting asset:', error);
       setAssets(previous);
+      throw error;
+    }
+  };
+
+  const addDebt = async (debtData) => {
+    if (!user) return;
+    try {
+      const newDebt = await api.addDebt(debtData);
+      setDebts((prev) => [newDebt, ...prev]);
+      setSaveError(null);
+      return newDebt;
+    } catch (error) {
+      console.error('Error adding debt:', error);
+      const localDebt = { ...debtData, id: crypto.randomUUID(), status: 'pending', created_at: new Date().toISOString() };
+      setDebts((prev) => [localDebt, ...prev]);
+      setSaveError(error.message || 'Debt saved on this device only.');
+      return localDebt;
+    }
+  };
+
+  const updateDebt = async (id, debtData) => {
+    if (!user) return;
+    const previous = debts;
+    setDebts((prev) => prev.map((d) => (d.id === id ? { ...d, ...debtData } : d)));
+
+    try {
+      const updated = await api.updateDebt(id, debtData);
+      await fetchData();
+      setSaveError(null);
+      return updated;
+    } catch (error) {
+      console.error('Error updating debt:', error);
+      setDebts(previous);
+      throw error;
+    }
+  };
+
+  const deleteDebt = async (id) => {
+    if (!user) return;
+    const previous = debts;
+    setDebts((prev) => prev.filter((d) => d.id !== id));
+
+    try {
+      await api.deleteDebt(id);
+      setSaveError(null);
+    } catch (error) {
+      if (error.status === 404) {
+        setSaveError(null);
+        return;
+      }
+      console.error('Error deleting debt:', error);
+      setDebts(previous);
+      throw error;
+    }
+  };
+
+  const repayDebt = async (id, walletId) => {
+    if (!user) return;
+    const previousDebts = debts;
+    setDebts((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'repaid', walletId } : d)));
+
+    try {
+      await api.repayDebt(id, walletId);
+      await fetchData();
+      setSaveError(null);
+    } catch (error) {
+      console.error('Error repaying debt:', error);
+      setDebts(previousDebts);
+      throw error;
+    }
+  };
+
+  const undoRepayDebt = async (id) => {
+    if (!user) return;
+    const previousDebts = debts;
+    setDebts((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'pending', walletId: null, repaid_at: null } : d)));
+
+    try {
+      await api.undoRepayDebt(id);
+      await fetchData();
+      setSaveError(null);
+    } catch (error) {
+      console.error('Error undoing repayment:', error);
+      setDebts(previousDebts);
       throw error;
     }
   };
@@ -233,10 +350,16 @@ export function FinanceProvider({ children }) {
     const expenses = assetTransactions
       .filter((t) => t.type === 'expense')
       .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+    const adjustments = assetTransactions
+      .filter((t) => t.type === 'adjustment')
+      .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+    const settlements = assetTransactions
+      .filter((t) => t.type === 'loan_settlement')
+      .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
     return {
       ...asset,
-      balance: parseFloat(asset.amount) + income - expenses,
+      balance: parseFloat(asset.amount) + income - expenses + adjustments + settlements,
     };
   });
 
@@ -263,6 +386,17 @@ export function FinanceProvider({ children }) {
   const allTimeTotals = calculateTotals(transactions);
 
   const walletTotal = walletAssets.reduce((acc, curr) => acc + curr.balance, 0);
+
+  const totalReceivable = debts
+    .filter((d) => d.type === 'receivable' && d.status === 'pending' && !d.is_deleted)
+    .reduce((sum, d) => sum + parseFloat(d.amount), 0);
+
+  const totalPayable = debts
+    .filter((d) => d.type === 'payable' && d.status === 'pending' && !d.is_deleted)
+    .reduce((sum, d) => sum + parseFloat(d.amount), 0);
+
+  const netPosition = totalReceivable - totalPayable;
+
   const budgetUsage =
     monthlyBudget > 0 ? Math.min((totals.expenses / monthlyBudget) * 100, 100) : 0;
   const budgetRemaining = monthlyBudget - totals.expenses;
@@ -284,6 +418,15 @@ export function FinanceProvider({ children }) {
         allTimeTotals,
         walletAssets,
         walletTotal,
+        debts,
+        addDebt,
+        updateDebt,
+        deleteDebt,
+        repayDebt,
+        undoRepayDebt,
+        totalReceivable,
+        totalPayable,
+        netPosition,
         monthlyBudget,
         setMonthlyBudget,
         budgetUsage,

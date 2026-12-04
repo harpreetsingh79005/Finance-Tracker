@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, PieChart, Wallet as WalletIcon, Moon, Sun, LogOut, CalendarDays, User } from 'lucide-react';
+import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, PieChart, Wallet as WalletIcon, Moon, Sun, LogOut, CalendarDays, User, Coins, ClipboardList, Bot } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
 import { cn } from '../utils/cn';
@@ -12,12 +12,16 @@ export function Sidebar() {
   const navItems = [
     { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
     { to: '/wallet', icon: WalletIcon, label: 'My Wallet' },
+    { to: '/debts-loans', icon: Coins, label: 'Debts & Loans' },
     { to: '/income', icon: ArrowDownCircle, label: 'Income' },
     { to: '/expenses', icon: ArrowUpCircle, label: 'Expenses' },
     { to: '/analytics', icon: PieChart, label: 'Analytics' },
+    { to: '/financial-workspace', icon: ClipboardList, label: 'Financial Workspace' },
     { to: '/monthly-stats', icon: CalendarDays, label: 'Monthly Stats' },
+    { to: '/ai-assistant', icon: Bot, label: 'AI Assistant' },
     { to: '/about', icon: User, label: 'About the Creator' },
   ];
+
 
   return (
     <div className="w-64 h-screen border-r border-border/50 bg-card/50 backdrop-blur-xl flex flex-col hidden md:flex sticky top-0 z-20">

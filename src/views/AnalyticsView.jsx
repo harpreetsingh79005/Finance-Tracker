@@ -114,9 +114,9 @@ export function AnalyticsView() {
       bestSavingsMonth: best ? format(parseTransactionDate(best.key + '-01'), 'MMM yyyy') : '—',
       topSpendingCategory: insights.topCategory || '—',
       avgMonthlySavings: avgSavings,
-      totalTransactions: transactions.length
+      totalTransactions: monthlyTransactions.length
     };
-  }, [transactions, insights]);
+  }, [transactions, insights, monthlyTransactions]);
 
   // Financial health assessment
   const financialHealth = useMemo(() => {
@@ -238,22 +238,24 @@ export function AnalyticsView() {
           <CardHeader>
             <CardTitle className="text-lg">Daily Spending Trend</CardTitle>
           </CardHeader>
-          <CardContent className="h-[360px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.12} />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickFormatter={(v) => formatCurrency(v)} />
-                <Tooltip
-                  contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', color: 'var(--foreground)' }}
-                  formatter={(value, name) => [formatCurrency(value), name === 'income' ? 'Income' : 'Expense']}
-                  labelFormatter={(label) => `${label}`}
-                />
-                <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: 8 }} />
-                <Line type="monotone" dataKey="income" name="Income" stroke="#22C55E" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={900} />
-                <Line type="monotone" dataKey="expense" name="Expense" stroke="#EF4444" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={800} />
-              </LineChart>
-            </ResponsiveContainer>
+          <CardContent className="pt-0">
+            <div className="h-[300px] w-full relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trendData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.12} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickFormatter={(v) => formatCurrency(v)} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', borderRadius: '12px', color: 'var(--foreground)' }}
+                    formatter={(value, name) => [formatCurrency(value), name === 'income' ? 'Income' : 'Expense']}
+                    labelFormatter={(label) => `${label}`}
+                  />
+                  <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: 8 }} />
+                  <Line type="monotone" dataKey="income" name="Income" stroke="#22C55E" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={900} />
+                  <Line type="monotone" dataKey="expense" name="Expense" stroke="#EF4444" strokeWidth={3} dot={false} activeDot={{ r: 6 }} animationDuration={800} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
 

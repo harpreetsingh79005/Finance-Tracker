@@ -10,6 +10,7 @@ export function loadUserData(userId) {
       transactions: Array.isArray(data.transactions) ? data.transactions : [],
       assets: Array.isArray(data.assets) ? data.assets : [],
       monthlyBudget: Number(data.monthlyBudget) || 0,
+      debts: Array.isArray(data.debts) ? data.debts : [],
       updatedAt: data.updatedAt || 0,
     };
   } catch (error) {
@@ -18,7 +19,7 @@ export function loadUserData(userId) {
   }
 }
 
-export function saveUserData(userId, { transactions, assets, monthlyBudget }) {
+export function saveUserData(userId, { transactions, assets, monthlyBudget, debts }) {
   if (!userId) return;
   try {
     localStorage.setItem(
@@ -27,6 +28,7 @@ export function saveUserData(userId, { transactions, assets, monthlyBudget }) {
         transactions: transactions || [],
         assets: assets || [],
         monthlyBudget: Number(monthlyBudget) || 0,
+        debts: debts || [],
         updatedAt: Date.now(),
       })
     );

@@ -10,8 +10,13 @@ import { AnalyticsView } from './views/AnalyticsView';
 import { MonthlyStatsView } from './views/MonthlyStatsView';
 import { AboutCreator } from './views/AboutCreator';
 import { WalletView } from './views/WalletView';
+import { DebtsLoansView } from './views/DebtsLoansView';
 import { LoginView } from './views/LoginView';
 import { SignupView } from './views/SignupView';
+import { FinancialWorkspaceView } from './views/FinancialWorkspaceView';
+import { AiAssistantView } from './views/AiAssistantView';
+
+
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -51,10 +56,13 @@ function App() {
             }>
               <Route index element={<DashboardView />} />
               <Route path="wallet" element={<WalletView />} />
+              <Route path="debts-loans" element={<DebtsLoansView />} />
               <Route path="income" element={<IncomeView />} />
               <Route path="expenses" element={<ExpensesView />} />
               <Route path="analytics" element={<AnalyticsView />} />
+              <Route path="financial-workspace" element={<FinancialWorkspaceView />} />
               <Route path="monthly-stats" element={<MonthlyStatsView />} />
+              <Route path="ai-assistant" element={<AiAssistantView />} />
               <Route path="about" element={<AboutCreator />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

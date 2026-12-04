@@ -27,26 +27,54 @@ export function DataTable({ data, type, onDelete }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-border/30">
-          {data.map((row) => (
-            <tr key={row.id} className="group hover:bg-white/[0.02] transition-colors duration-300">
-              <td className="px-6 py-4 whitespace-nowrap text-muted-foreground relative">
-                <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_rgba(139,92,246,0.8)]" />
-                {format(parseTransactionDate(row.date), 'MMM dd yyyy, HH:mm')}
-              </td>
-              <td className="px-6 py-4 font-medium text-foreground">
-                {row.type === 'income' ? row.source : row.description}
-              </td>
-              <td className="px-6 py-4">
-                <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-secondary text-secondary-foreground border border-primary/20">
-                  {row.category}
-                </span>
-              </td>
-              <td className={cn(
-                "px-6 py-4 text-right font-medium tracking-wide",
-                row.type === 'income' ? "text-success drop-shadow-[0_0_8px_rgba(16,185,129,0.2)]" : "text-foreground"
-              )}>
-                {row.type === 'income' ? '+' : '-'}{formatCurrency(row.amount)}
-              </td>
+          {data.map((row) => {
+            const isIncome = row.type === 'income';
+            const isExpense = row.type === 'expense';
+            const isAdjustment = row.type === 'adjustment';
+            const isLoanSettlement = row.type === 'loan_settlement';
+            const amt = parseFloat(row.amount);
+
+            let amountSign = '';
+            let amountColor = 'text-foreground';
+
+            if (isIncome) {
+              amountSign = '+';
+              amountColor = 'text-success drop-shadow-[0_0_8px_rgba(16,185,129,0.2)]';
+            } else if (isExpense) {
+              amountSign = '-';
+              amountColor = 'text-foreground';
+            } else if (isAdjustment) {
+              amountSign = amt >= 0 ? '+' : '-';
+              amountColor = amt >= 0
+                ? 'text-blue-400 drop-shadow-[0_0_8px_rgba(96,165,250,0.2)]'
+                : 'text-amber-500 drop-shadow-[0_0_8px_rgba(245,158,11,0.2)]';
+            } else if (isLoanSettlement) {
+              amountSign = amt >= 0 ? '+' : '-';
+              amountColor = amt >= 0
+                ? 'text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.2)]'
+                : 'text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.2)]';
+            }
+
+            return (
+              <tr key={row.id} className="group hover:bg-white/[0.02] transition-colors duration-300">
+                <td className="px-6 py-4 whitespace-nowrap text-muted-foreground relative">
+                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-primary opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_rgba(139,92,246,0.8)]" />
+                  {format(parseTransactionDate(row.date), 'MMM dd yyyy, HH:mm')}
+                </td>
+                <td className="px-6 py-4 font-medium text-foreground">
+                  {row.type === 'income' ? row.source : row.description}
+                </td>
+                <td className="px-6 py-4">
+                  <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-secondary text-secondary-foreground border border-primary/20">
+                    {row.category}
+                  </span>
+                </td>
+                <td className={cn(
+                  "px-6 py-4 text-right font-medium tracking-wide",
+                  amountColor
+                )}>
+                  {amountSign}{formatCurrency(Math.abs(amt))}
+                </td>
               <td className="px-6 py-4 text-right">
                 <button
                   onClick={() => onDelete(row.id)}
@@ -57,10 +85,10 @@ export function DataTable({ data, type, onDelete }) {
                 </button>
               </td>
             </tr>
-          ))}
-        </tbody>
+          );
+        })}
+      </tbody>
       </table>
     </div>
   );
 }
-

@@ -33,7 +33,9 @@ async function apiFetch(path, options = {}) {
 
   const data = await parseJson(response);
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
+    const error = new Error(data.error || `Request failed (${response.status})`);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -47,6 +49,7 @@ function toTransactionPayload(transaction) {
     description: transaction.description ?? null,
     category: transaction.category ?? null,
     walletId: transaction.walletId ?? null,
+    debt_id: transaction.debt_id ?? null,
   };
 }
 
@@ -98,4 +101,89 @@ export const api = {
     }),
 
   deleteGoal: async (id) => apiFetch(`/api/goals/${id}`, { method: 'DELETE' }),
+
+  getDebts: async () => apiFetch('/api/debts'),
+
+  addDebt: async (debtData) =>
+    apiFetch('/api/debts', {
+      method: 'POST',
+      body: JSON.stringify(debtData),
+    }),
+
+  updateDebt: async (id, debtData) =>
+    apiFetch(`/api/debts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(debtData),
+    }),
+
+  deleteDebt: async (id) => apiFetch(`/api/debts/${id}`, { method: 'DELETE' }),
+
+  repayDebt: async (id, walletId) =>
+    apiFetch(`/api/debts/${id}/repay`, {
+      method: 'POST',
+      body: JSON.stringify({ walletId }),
+    }),
+
+  undoRepayDebt: async (id) =>
+    apiFetch(`/api/debts/${id}/undo-repay`, {
+      method: 'POST',
+    }),
+
+  updateSettings: async (settingsData) =>
+    apiFetch('/api/users/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settingsData),
+    }),
+
+  // Financial Workspace APIs
+  getWorkspaceTables: async () => apiFetch('/api/workspace/tables'),
+
+  getWorkspaceTable: async (id) => apiFetch(`/api/workspace/tables/${id}`),
+
+  createWorkspaceTable: async (tableData) =>
+    apiFetch('/api/workspace/tables', {
+      method: 'POST',
+      body: JSON.stringify(tableData),
+    }),
+
+  updateWorkspaceTable: async (id, tableData) =>
+    apiFetch(`/api/workspace/tables/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(tableData),
+    }),
+
+  deleteWorkspaceTable: async (id) =>
+    apiFetch(`/api/workspace/tables/${id}`, { method: 'DELETE' }),
+
+  duplicateWorkspaceTable: async (id) =>
+    apiFetch(`/api/workspace/tables/${id}/duplicate`, { method: 'POST' }),
+
+  addWorkspaceRow: async (tableId, rowData) =>
+    apiFetch(`/api/workspace/tables/${tableId}/rows`, {
+      method: 'POST',
+      body: JSON.stringify(rowData),
+    }),
+
+  updateWorkspaceRow: async (tableId, rowId, rowData) =>
+    apiFetch(`/api/workspace/tables/${tableId}/rows/${rowId}`, {
+      method: 'PUT',
+      body: JSON.stringify(rowData),
+    }),
+
+  deleteWorkspaceRow: async (tableId, rowId) =>
+    apiFetch(`/api/workspace/tables/${tableId}/rows/${rowId}`, {
+      method: 'DELETE',
+    }),
+
+  bulkSaveWorkspaceRows: async (tableId, rows) =>
+    apiFetch(`/api/workspace/tables/${tableId}/rows/bulk`, {
+      method: 'PUT',
+      body: JSON.stringify({ rows }),
+    }),
+
+  aiChat: async (message, context) =>
+    apiFetch('/api/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message, context }),
+    }),
 };

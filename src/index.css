@@ -112,3 +112,14 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted-foreground);
 }
+
+/* Option styling for high visibility dropdown menus */
+select option {
+  background-color: #ffffff !important;
+  color: #171717 !important;
+}
+
+.dark select option {
+  background-color: #1f2937 !important;
+  color: #f8fafc !important;
+}

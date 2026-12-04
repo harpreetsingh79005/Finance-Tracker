@@ -50,7 +50,7 @@ export function WalletView() {
       setEditingId(asset.id);
       setName(asset.name);
       setType(asset.type);
-      setAmount(asset.amount || 0);
+      setAmount(asset.balance !== undefined ? asset.balance : asset.amount || 0);
     } else {
       setEditingId(null);
       setName('');
@@ -192,7 +192,9 @@ export function WalletView() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-gray-300">Initial Balance (Amount)</label>
+                  <label className="text-sm font-medium text-gray-300">
+                    {editingId ? 'Current Balance (Amount)' : 'Initial Balance (Amount)'}
+                  </label>
                   <input
                     type="number"
                     step="0.01"

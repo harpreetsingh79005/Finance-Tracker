@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar';
 import { Outlet } from 'react-router-dom';
 import { Footer } from './Footer';
 import { SaveStatusBanner } from './SaveStatusBanner';
+import { FloatingAiChat } from './FloatingAiChat';
 
 export function Layout() {
   return (
@@ -15,6 +16,7 @@ export function Layout() {
           <Footer />
         </div>
       </main>
+      <FloatingAiChat />
     </div>
   );
 }

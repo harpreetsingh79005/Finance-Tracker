@@ -15,6 +15,7 @@ import { LoginView } from './views/LoginView';
 import { SignupView } from './views/SignupView';
 import { FinancialWorkspaceView } from './views/FinancialWorkspaceView';
 import { AiAssistantView } from './views/AiAssistantView';
+import { ParticleBackground } from './components/ParticleBackground';
 
 
 
@@ -41,32 +42,35 @@ function App() {
     <AuthProvider>
       <FinanceProvider>
         <BrowserRouter basename={import.meta.env.BASE_URL}>
-          <Routes>
-            <Route path="/login" element={<LoginView />} />
-            <Route path="/signup" element={<SignupView />} />
+          <ParticleBackground />
+          <div className="relative z-10 min-h-screen">
+            <Routes>
+              <Route path="/login" element={<LoginView />} />
+              <Route path="/signup" element={<SignupView />} />
 
-            <Route path="/about" element={<Layout />}>
-              <Route index element={<AboutCreator />} />
-            </Route>
-            
-            <Route path="/" element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }>
-              <Route index element={<DashboardView />} />
-              <Route path="wallet" element={<WalletView />} />
-              <Route path="debts-loans" element={<DebtsLoansView />} />
-              <Route path="income" element={<IncomeView />} />
-              <Route path="expenses" element={<ExpensesView />} />
-              <Route path="analytics" element={<AnalyticsView />} />
-              <Route path="financial-workspace" element={<FinancialWorkspaceView />} />
-              <Route path="monthly-stats" element={<MonthlyStatsView />} />
-              <Route path="ai-assistant" element={<AiAssistantView />} />
-              <Route path="about" element={<AboutCreator />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="/about" element={<Layout />}>
+                <Route index element={<AboutCreator />} />
+              </Route>
+
+              <Route path="/" element={
+                <ProtectedRoute>
+                  <Layout />
+                </ProtectedRoute>
+              }>
+                <Route index element={<DashboardView />} />
+                <Route path="wallet" element={<WalletView />} />
+                <Route path="debts-loans" element={<DebtsLoansView />} />
+                <Route path="income" element={<IncomeView />} />
+                <Route path="expenses" element={<ExpensesView />} />
+                <Route path="analytics" element={<AnalyticsView />} />
+                <Route path="financial-workspace" element={<FinancialWorkspaceView />} />
+                <Route path="monthly-stats" element={<MonthlyStatsView />} />
+                <Route path="ai-assistant" element={<AiAssistantView />} />
+                <Route path="about" element={<AboutCreator />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </div>
         </BrowserRouter>
       </FinanceProvider>
     </AuthProvider>
